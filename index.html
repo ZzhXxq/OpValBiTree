@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option Valuation using Binomial Trees</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Inter、JetBrains Mono 與 Noto Sans TC 字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- 1. Header 頂部標題列 -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- 左側顯示名稱：Option Valuation using Binomial Trees -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="5" cy="12" r="2.2" />
+            <circle cx="12" cy="7" r="2.2" />
+            <circle cx="12" cy="17" r="2.2" />
+            <circle cx="19" cy="4" r="2.2" />
+            <circle cx="19" cy="12" r="2.2" />
+            <circle cx="19" cy="20" r="2.2" />
+            <path stroke-linecap="round" d="M7 11l3-3M7 13l3 3M14 6.5l3-1.8M14 7.8l3 3.2M14 16.2l3-3.2M14 17.5l3 1.8" />
+          </svg>
+        </div>
+        <h1 class="text-base sm:text-xl font-bold tracking-tight text-white">
+          Option Valuation using Binomial Trees
+        </h1>
+      </div>
+
+      <!-- 右側顯示：68 王 -->
+      <div class="flex items-center">
+        <span class="px-3.5 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-sm sm:text-base font-semibold text-blue-300 tracking-wide shadow-sm">
+          68 王
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- 自訂提示訊息框（取代 alert） -->
+    <div id="messageBox" class="hidden rounded-xl border px-4 py-3 text-sm font-medium flex items-center justify-between transition-all duration-200" role="alert">
+      <div class="flex items-center gap-2.5">
+        <span id="messageIcon"></span>
+        <span id="messageText"></span>
+      </div>
+      <button type="button" onclick="hideMessage()" class="text-current opacity-70 hover:opacity-100 p-1 rounded-lg cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- 2. 使用者輸入參數區 & 結果摘要區 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- 左側：參數輸入卡片 (8 欄) -->
+      <section class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 mb-5">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">參數設定 Parameter Settings</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">輸入二項式選擇權定價模型所需之市場與合約參數</p>
+          </div>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-600">
+            Cox-Ross-Rubinstein Binomial Model
+          </span>
+        </div>
+
+        <!-- 輸入欄位網格（全部使用中文 + 完整英文專有名詞，無任何縮寫） -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- 即期價格 Spot Price -->
+          <div>
+            <label for="inputSpot" class="block text-xs font-semibold text-slate-700 mb-1.5 leading-snug">
+              即期價格<br><span class="text-slate-500 font-medium">Spot Price</span>
+            </label>
+            <input type="number" id="inputSpot" step="any" min="0.0001" value="70"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-mono font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition" />
+          </div>
+
+          <!-- 執行價格 Strike Price -->
+          <div>
+            <label for="inputK" class="block text-xs font-semibold text-slate-700 mb-1.5 leading-snug">
+              執行價格<br><span class="text-slate-500 font-medium">Strike Price</span>
+            </label>
+            <input type="number" id="inputK" step="any" min="0.0001" value="80"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-mono font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition" />
+          </div>
+
+          <!-- 選擇權到期期間 Time to Maturity -->
+          <div>
+            <label for="inputT" class="block text-xs font-semibold text-slate-700 mb-1.5 leading-snug">
+              選擇權到期期間<br><span class="text-slate-500 font-medium">Time to Maturity</span>
+            </label>
+            <input type="number" id="inputT" step="any" min="0.0001" value="1"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-mono font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition" />
+          </div>
+
+          <!-- 無風險利率 Risk-Free Interest Rate -->
+          <div>
+            <label for="inputRf" class="block text-xs font-semibold text-slate-700 mb-1.5 leading-snug">
+              無風險利率<br><span class="text-slate-500 font-medium">Risk-Free Interest Rate</span>
+            </label>
+            <input type="number" id="inputRf" step="any" value="0.02"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-mono font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition" />
+          </div>
+
+          <!-- 股價報酬波動率 Volatility -->
+          <div>
+            <label for="inputVol" class="block text-xs font-semibold text-slate-700 mb-1.5 leading-snug">
+              股價報酬波動率<br><span class="text-slate-500 font-medium">Volatility</span>
+            </label>
+            <input type="number" id="inputVol" step="any" min="0.0001" value="0.2"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-mono font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition" />
+          </div>
+
+          <!-- 二項式期數 Number of Time Steps -->
+          <div>
+            <label for="inputN" class="block text-xs font-semibold text-slate-700 mb-1.5 leading-snug">
+              二項式期數<br><span class="text-slate-500 font-medium">Number of Time Steps</span>
+            </label>
+            <input type="number" id="inputN" step="1" min="1" max="50" value="5"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-mono font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition" />
+          </div>
+
+          <!-- 選擇權類型 Option Type -->
+          <div>
+            <label for="inputOpType" class="block text-xs font-semibold text-slate-700 mb-1.5 leading-snug">
+              選擇權類型<br><span class="text-slate-500 font-medium">Option Type</span>
+            </label>
+            <select id="inputOpType"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition">
+              <option value="C">買權 Call Option</option>
+              <option value="P" selected>賣權 Put Option</option>
+            </select>
+          </div>
+
+          <!-- 履約方式 Exercise Style -->
+          <div>
+            <label for="inputExType" class="block text-xs font-semibold text-slate-700 mb-1.5 leading-snug">
+              履約方式<br><span class="text-slate-500 font-medium">Exercise Style</span>
+            </label>
+            <select id="inputExType"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition">
+              <option value="E">歐式選擇權 European Option</option>
+              <option value="A" selected>美式選擇權 American Option</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 操作按鈕區 -->
+        <div class="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
+          <!-- 清除樹狀圖 Clear Tree -->
+          <button type="button" id="btnClear" onclick="clearTree()"
+            class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-100 active:scale-[0.99] transition shadow-sm flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            清除樹狀圖 Clear Tree
+          </button>
+
+          <!-- 計算選擇權價值 Calculate Option Valuation -->
+          <button type="button" id="btnCalculate" onclick="calculateOptionValuation()"
+            class="px-6 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 active:scale-[0.99] transition shadow-sm shadow-blue-600/20 flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            計算選擇權價值 Calculate Option Valuation
+          </button>
+        </div>
+      </section>
+
+      <!-- 右側：選擇權價值與樹狀參數摘要卡片 (4 欄) -->
+      <section class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 border-b border-slate-100 pb-4 mb-5">
+            選擇權價值 Option Valuation
+          </h2>
+
+          <!-- 主要選擇權價值顯示框 -->
+          <div class="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 p-5 text-white shadow-md mb-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold tracking-wider text-blue-100">選擇權價值 Option Valuation</span>
+              <span id="badgeContract" class="px-2.5 py-0.5 rounded-md bg-white/15 text-xs font-medium">
+                美式選擇權 American Option · 賣權 Put Option
+              </span>
+            </div>
+            <div id="optionValueDisplay" class="mt-2 text-3xl sm:text-4xl font-mono font-bold tracking-tight">
+              --
+            </div>
+            <p class="mt-1.5 text-xs text-blue-100/90">
+              第 0 期起始節點折現期望價值 Initial Node Present Value
+            </p>
+          </div>
+
+          <!-- 中間計算參數（中文 + 完整英文專有名詞） -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
+              <div class="text-xs text-slate-600 font-medium leading-tight">
+                每期時間間隔<br><span class="text-[11px] text-slate-400">Time Step Interval</span>
+              </div>
+              <div id="paramDt" class="mt-1 text-sm font-mono font-semibold text-slate-800">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
+              <div class="text-xs text-slate-600 font-medium leading-tight">
+                風險中立機率<br><span class="text-[11px] text-slate-400">Risk-Neutral Probability</span>
+              </div>
+              <div id="paramP" class="mt-1 text-sm font-mono font-semibold text-slate-800">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
+              <div class="text-xs text-slate-600 font-medium leading-tight">
+                上漲因子<br><span class="text-[11px] text-slate-400">Up Factor</span>
+              </div>
+              <div id="paramU" class="mt-1 text-sm font-mono font-semibold text-emerald-700">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
+              <div class="text-xs text-slate-600 font-medium leading-tight">
+                下跌因子<br><span class="text-[11px] text-slate-400">Down Factor</span>
+              </div>
+              <div id="paramD" class="mt-1 text-sm font-mono font-semibold text-rose-700">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-400 flex items-center justify-between">
+          <span>橫向二項式樹狀圖 Horizontal Binomial Tree</span>
+          <span id="treeStatus" class="font-medium text-slate-500">尚未計算 Not Calculated</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- 4. 視覺化呈現：橫向 SVG 股價二項式樹狀圖 & 選擇權價值二項式樹狀圖 -->
+    <div id="treesContainer" class="space-y-6">
+      
+      <!-- 股價二項式樹狀圖 Stock Price Binomial Tree -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">股價二項式樹狀圖 Stock Price Binomial Tree</h3>
+          </div>
+          <div class="flex items-center gap-4 text-xs text-slate-500">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-0.5 bg-emerald-500 inline-block"></span> 上漲分支 Upward Branch
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-0.5 bg-rose-400 inline-block"></span> 下跌分支 Downward Branch
+            </span>
+          </div>
+        </div>
+
+        <div id="stockTreeWrapper" class="p-4 sm:p-6 overflow-x-auto overflow-y-auto max-h-[680px] bg-slate-50/30">
+          <div class="py-12 text-center text-slate-400 text-sm">
+            目前無股價樹狀圖資料，請點擊「計算選擇權價值 Calculate Option Valuation」進行計算。
+          </div>
+        </div>
+      </section>
+
+      <!-- 選擇權價值二項式樹狀圖 Option Valuation Binomial Tree -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">選擇權價值二項式樹狀圖 Option Valuation Binomial Tree</h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-xs bg-blue-100 border border-blue-500 inline-block"></span> 起始節點 Initial Node
+            </span>
+            <span id="earlyExerciseLegend" class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-xs bg-amber-100 border border-amber-500 inline-block"></span> 提前履約 Early Exercise
+            </span>
+          </div>
+        </div>
+
+        <div id="optionTreeWrapper" class="p-4 sm:p-6 overflow-x-auto overflow-y-auto max-h-[680px] bg-slate-50/30">
+          <div class="py-12 text-center text-slate-400 text-sm">
+            目前無選擇權價值樹狀圖資料，請點擊「計算選擇權價值 Calculate Option Valuation」進行計算。
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+      <span>Option Valuation using Binomial Trees</span>
+      <span>68 王</span>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * 模組層級純 JavaScript 二維陣列狀態變數
+     * S[t][j]: 股價二維陣列（t 從 0 到 n，j 從 0 到 t）
+     * Op[t][j]: 選擇權價值二維陣列（t 從 0 到 n，j 從 0 到 t）
+     * earlyEx[t][j]: 布林二維陣列，標記美式選擇權最佳提前履約節點
+     */
+    let S = [];
+    let Op = [];
+    let earlyEx = [];
+    let calcMetrics = {
+      n: 0,
+      dt: null,
+      u: null,
+      d: null,
+      p: null,
+      optionValue: null
+    };
+
+    /**
+     * 顯示自訂提示訊息框（嚴禁使用 alert）
+     */
+    function showMessage(text, type = 'info') {
+      const box = document.getElementById('messageBox');
+      const textEl = document.getElementById('messageText');
+      const iconEl = document.getElementById('messageIcon');
+
+      box.className = 'rounded-xl border px-4 py-3 text-sm font-medium flex items-center justify-between transition-all duration-200';
+      
+      if (type === 'error') {
+        box.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+        iconEl.innerHTML = `<svg class="w-5 h-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      } else if (type === 'success') {
+        box.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+        iconEl.innerHTML = `<svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      } else {
+        box.classList.add('bg-blue-50', 'border-blue-200', 'text-blue-800');
+        iconEl.innerHTML = `<svg class="w-5 h-5 text-blue-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      }
+
+      textEl.textContent = text;
+      box.classList.remove('hidden');
+    }
+
+    /**
+     * 隱藏訊息框
+     */
+    function hideMessage() {
+      document.getElementById('messageBox').classList.add('hidden');
+    }
+
+    /**
+     * 格式化數值顯示（小數點後五位）
+     */
+    function formatFiveDecimals(val) {
+      if (val === null || val === undefined || Number.isNaN(val)) return '';
+      if (Math.abs(val) < 1e-12) return '0.00000';
+      return val.toFixed(5);
+    }
+
+    /**
+     * 清除樹狀圖 Clear Tree：
+     * 重設純二維陣列變數為空陣列 []，清除所有計算結果數據與 SVG 畫面
+     */
+    function clearTree() {
+      hideMessage();
+
+      // 重設模組層級純陣列與計算狀態
+      S = [];
+      Op = [];
+      earlyEx = [];
+      calcMetrics = {
+        n: 0,
+        dt: null,
+        u: null,
+        d: null,
+        p: null,
+        optionValue: null
+      };
+
+      // 重設摘要面板數值
+      document.getElementById('optionValueDisplay').textContent = '--';
+      document.getElementById('paramDt').textContent = '--';
+      document.getElementById('paramP').textContent = '--';
+      document.getElementById('paramU').textContent = '--';
+      document.getElementById('paramD').textContent = '--';
+      document.getElementById('treeStatus').textContent = '已清除樹狀圖 Tree Cleared';
+
+      // 清空兩張 SVG 橫向樹狀圖容器
+      document.getElementById('stockTreeWrapper').innerHTML = `
+        <div class="py-12 text-center text-slate-400 text-sm">
+          樹狀圖已清除。請點擊「計算選擇權價值 Calculate Option Valuation」重新計算。
+        </div>
+      `;
+      document.getElementById('optionTreeWrapper').innerHTML = `
+        <div class="py-12 text-center text-slate-400 text-sm">
+          樹狀圖已清除。請點擊「計算選擇權價值 Calculate Option Valuation」重新計算。
+        </div>
+      `;
+    }
+
+    /**
+     * 計算選擇權價值 Calculate Option Valuation：
+     * 純 JavaScript 二維陣列 CRR 二項式定價模型實作並渲染橫向 SVG 樹狀圖
+     */
+    function calculateOptionValuation() {
+      hideMessage();
+
+      try {
+        // 讀取使用者輸入參數
+        const Spot = parseFloat(document.getElementById('inputSpot').value);
+        const K = parseFloat(document.getElementById('inputK').value);
+        const T = parseFloat(document.getElementById('inputT').value);
+        const rf = parseFloat(document.getElementById('inputRf').value);
+        const vol = parseFloat(document.getElementById('inputVol').value);
+        const n = parseInt(document.getElementById('inputN').value, 10);
+        const OpType = document.getElementById('inputOpType').value; // 'C' or 'P'
+        const ExType = document.getElementById('inputExType').value; // 'E' or 'A'
+
+        // 輸入數值驗證
+        if ([Spot, K, T, rf, vol, n].some(v => Number.isNaN(v))) {
+          showMessage('請確認所有參數欄位皆已填入有效數字。', 'error');
+          return;
+        }
+        if (Spot <= 0 || K <= 0 || T <= 0 || vol <= 0) {
+          showMessage('即期價格 Spot Price、執行價格 Strike Price、選擇權到期期間 Time to Maturity 與股價報酬波動率 Volatility 必須大於 0。', 'error');
+          return;
+        }
+        if (!Number.isInteger(n) || n < 1 || n > 50) {
+          showMessage('二項式期數 Number of Time Steps 必須為 1 到 50 之間的整數。', 'error');
+          return;
+        }
+
+        // ---------------------------------------------------------
+        // CRR 二項式樹核心公式計算
+        // ---------------------------------------------------------
+        const dt = T / n;
+        const u = Math.exp(vol * Math.sqrt(dt));
+        const d = 1 / u;
+        const p = (Math.exp(rf * dt) - d) / (u - d);
+
+        // 無套利條件驗證 (0 < p < 1)
+        if (p <= 0 || p >= 1) {
+          showMessage(`無套利條件不成立：風險中立機率 Risk-Neutral Probability 為 ${p.toFixed(5)}，超出 (0, 1) 區間，請調整參數。`, 'error');
+          return;
+        }
+
+        // 初始化純二維陣列 S[t][j], Op[t][j], earlyEx[t][j]（t 從 0 到 n，j 從 0 到 t）
+        S = Array.from({ length: n + 1 }, (_, t) => Array(t + 1).fill(0));
+        Op = Array.from({ length: n + 1 }, (_, t) => Array(t + 1).fill(0));
+        earlyEx = Array.from({ length: n + 1 }, (_, t) => Array(t + 1).fill(false));
+
+        // 1. 向前建立股價二維陣列 S[t][j]
+        for (let t = 0; t <= n; t++) {
+          for (let j = 0; j <= t; j++) {
+            S[t][j] = Spot * Math.pow(u, t - j) * Math.pow(d, j);
+          }
+        }
+
+        // 2. 計算期末節點 (t = n) 的選擇權內含價值
+        for (let j = 0; j <= n; j++) {
+          if (OpType === 'C') {
+            Op[n][j] = Math.max(S[n][j] - K, 0);
+          } else {
+            Op[n][j] = Math.max(K - S[n][j], 0);
+          }
+        }
+
+        // 3. 由 t = n - 1 反向推算至 t = 0
+        const discountFactor = Math.exp(-rf * dt);
+        for (let t = n - 1; t >= 0; t--) {
+          for (let j = 0; j <= t; j++) {
+            const continuation = discountFactor * (p * Op[t + 1][j] + (1 - p) * Op[t + 1][j + 1]);
+
+            if (ExType === 'E') {
+              // 歐式選擇權 European Option
+              Op[t][j] = continuation;
+            } else {
+              // 美式選擇權 American Option
+              const intrinsic = OpType === 'C'
+                ? Math.max(S[t][j] - K, 0)
+                : Math.max(K - S[t][j], 0);
+
+              Op[t][j] = Math.max(intrinsic, continuation);
+
+              // 若內含價值大於連續持有價值且內含價值大於 0，標記為最佳提前履約節點
+              if (intrinsic > continuation + 1e-12 && intrinsic > 0) {
+                earlyEx[t][j] = true;
+              }
+            }
+          }
+        }
+
+        // 保存摘要數據
+        calcMetrics = {
+          n,
+          dt,
+          u,
+          d,
+          p,
+          optionValue: Op[0][0]
+        };
+
+        // 更新結果摘要面板
+        updateSummaryPanel(Op[0][0], dt, u, d, p, OpType, ExType, n);
+
+        // 繪製兩張橫向 SVG 二項式樹狀圖
+        renderHorizontalBinomialSVG('stockTreeWrapper', S, n, {
+          treeKind: 'stock'
+        });
+        renderHorizontalBinomialSVG('optionTreeWrapper', Op, n, {
+          treeKind: 'option',
+          earlyEx: earlyEx,
+          isAmerican: ExType === 'A'
+        });
+
+      } catch (err) {
+        console.error(err);
+        showMessage('計算過程發生錯誤：' + err.message, 'error');
+      }
+    }
+
+    /**
+     * 更新右側選擇權價值與模型參數摘要面板
+     */
+    function updateSummaryPanel(optionValue, dt, u, d, p, OpType, ExType, n) {
+      document.getElementById('optionValueDisplay').textContent = formatFiveDecimals(optionValue);
+      document.getElementById('paramDt').textContent = formatFiveDecimals(dt);
+      document.getElementById('paramP').textContent = formatFiveDecimals(p);
+      document.getElementById('paramU').textContent = formatFiveDecimals(u);
+      document.getElementById('paramD').textContent = formatFiveDecimals(d);
+
+      const exText = ExType === 'A' ? '美式選擇權 American Option' : '歐式選擇權 European Option';
+      const opText = OpType === 'C' ? '買權 Call Option' : '賣權 Put Option';
+      document.getElementById('badgeContract').textContent = `${exText} · ${opText}`;
+      document.getElementById('treeStatus').textContent = `已完成 ${n} 期計算 (${n} Time Steps)`;
+
+      const legendEl = document.getElementById('earlyExerciseLegend');
+      if (ExType === 'A') {
+        legendEl.classList.remove('hidden');
+      } else {
+        legendEl.classList.add('hidden');
+      }
+    }
+
+    /**
+     * 繪製橫向 SVG 二項式樹狀圖（由左第 0 期向右第 n 期展開）
+     * 
+     * @param {string} containerId - 目標容器 ID
+     * @param {Array<Array<number>>} treeData - 二維陣列 S 或 Op (t: 0..n, j: 0..t)
+     * @param {number} n - 二項式期數
+     * @param {Object} config - 樹狀圖種類與提前履約標記設定
+     */
+    function renderHorizontalBinomialSVG(containerId, treeData, n, config = {}) {
+      const container = document.getElementById(containerId);
+      const isStock = config.treeKind === 'stock';
+      const earlyExMatrix = config.earlyEx || null;
+
+      // 節點卡片與網格間距設計（保留足夠空間顯示提前履約標籤）
+      const nodeW = 126;
+      const nodeH = isStock ? 38 : 48;
+      const colGap = 185;
+      const rowGap = isStock ? 58 : 70;
+      const padLeft = 84;
+      const padRight = 84;
+      const padTop = 66;
+      const padBottom = 42;
+
+      const svgWidth = padLeft + padRight + n * colGap + nodeW;
+      const maxVerticalSpan = n * rowGap + nodeH;
+      const svgHeight = padTop + padBottom + Math.max(maxVerticalSpan, 140);
+      const centerY = padTop + maxVerticalSpan / 2;
+
+      /**
+       * 計算節點 (t, j) 的中心座標 (cx, cy)
+       * t: 0..n, j: 0..t（j=0 為最上方全上漲節點，j=t 為最下方全下跌節點）
+       */
+      function getNodeCenter(t, j) {
+        const cx = padLeft + nodeW / 2 + t * colGap;
+        const verticalOffset = (j - t / 2) * rowGap;
+        const cy = centerY + verticalOffset;
+        return { cx, cy };
+      }
+
+      const svgChunks = [];
+      svgChunks.push(`<svg width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" class="block mx-auto select-none">`);
+
+      // 1. 頂部時間軸標示：「第 t 期 Time Step t」與垂直輔助格線
+      for (let t = 0; t <= n; t++) {
+        const { cx } = getNodeCenter(t, 0);
+        svgChunks.push(`
+          <line x1="${cx}" y1="44" x2="${cx}" y2="${svgHeight - 16}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3" />
+          <rect x="${cx - 62}" y="8" width="124" height="30" rx="7" fill="#f1f5f9" />
+          <text x="${cx}" y="21" text-anchor="middle" fill="#334155" font-size="10.5" font-weight="600" font-family="Noto Sans TC, Inter, sans-serif">
+            第 ${t} 期
+          </text>
+          <text x="${cx}" y="33" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="500" font-family="Inter, sans-serif">
+            Time Step ${t}
+          </text>
+        `);
+      }
+
+      // 2. 繪製節點之間的斜向連線（上漲分支連向 (t+1, j)，下跌分支連向 (t+1, j+1)）
+      for (let t = 0; t < n; t++) {
+        for (let j = 0; j <= t; j++) {
+          const parent = getNodeCenter(t, j);
+          const upChild = getNodeCenter(t + 1, j);
+          const downChild = getNodeCenter(t + 1, j + 1);
+
+          const x1 = parent.cx + nodeW / 2;
+          const y1 = parent.cy;
+
+          // 上漲分支
+          svgChunks.push(`
+            <line x1="${x1}" y1="${y1}" x2="${upChild.cx - nodeW / 2}" y2="${upChild.cy}"
+              stroke="${isStock ? '#10b981' : '#3b82f6'}" stroke-width="1.6" stroke-opacity="0.55" />
+          `);
+
+          // 下跌分支
+          svgChunks.push(`
+            <line x1="${x1}" y1="${y1}" x2="${downChild.cx - nodeW / 2}" y2="${downChild.cy}"
+              stroke="${isStock ? '#f43f5e' : '#94a3b8'}" stroke-width="1.6" stroke-opacity="0.55" />
+          `);
+        }
+      }
+
+      // 3. 繪製圓角矩形節點卡片與數值
+      for (let t = 0; t <= n; t++) {
+        for (let j = 0; j <= t; j++) {
+          const val = treeData[t][j];
+          const { cx, cy } = getNodeCenter(t, j);
+          const rx = cx - nodeW / 2;
+          const ry = cy - nodeH / 2;
+          const formattedVal = formatFiveDecimals(val);
+
+          const isRoot = (t === 0 && j === 0);
+          const isEarlyExercise = (!isStock && earlyExMatrix && earlyExMatrix[t][j]);
+
+          let fill = '#ffffff';
+          let stroke = isStock ? '#a7f3d0' : '#cbd5e1';
+          let strokeWidth = '1.5';
+          let textFill = '#1e293b';
+          let fontWeight = '600';
+
+          if (isRoot) {
+            fill = isStock ? '#ecfdf5' : '#eff6ff';
+            stroke = isStock ? '#059669' : '#2563eb';
+            strokeWidth = '2.2';
+            textFill = isStock ? '#065f46' : '#1e40af';
+            fontWeight = '700';
+          } else if (isEarlyExercise) {
+            fill = '#fffbeb';
+            stroke = '#f59e0b';
+            strokeWidth = '2';
+            textFill = '#92400e';
+            fontWeight = '700';
+          }
+
+          const titleInfo = isEarlyExercise
+            ? `第 ${t} 期 Time Step ${t}, 節點 Node ${j}: ${formattedVal} (提前履約 Early Exercise)`
+            : `第 ${t} 期 Time Step ${t}, 節點 Node ${j}: ${formattedVal}`;
+
+          svgChunks.push(`<g class="cursor-default transition-opacity hover:opacity-90">`);
+          svgChunks.push(`<title>${titleInfo}</title>`);
+          svgChunks.push(`
+            <rect x="${rx}" y="${ry}" width="${nodeW}" height="${nodeH}" rx="9"
+              fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" />
+          `);
+
+          if (isEarlyExercise) {
+            // 顯示數值與「提前履約 Early Exercise」標註
+            svgChunks.push(`
+              <text x="${cx}" y="${cy - 3}" text-anchor="middle" fill="${textFill}"
+                font-size="12" font-weight="${fontWeight}" font-family="JetBrains Mono, monospace">
+                ${formattedVal}
+              </text>
+              <text x="${cx}" y="${cy + 13}" text-anchor="middle" fill="#b45309"
+                font-size="8.5" font-weight="700" font-family="Noto Sans TC, Inter, sans-serif">
+                提前履約 Early Exercise
+              </text>
+            `);
+          } else {
+            svgChunks.push(`
+              <text x="${cx}" y="${cy + 4.5}" text-anchor="middle" fill="${textFill}"
+                font-size="12.5" font-weight="${fontWeight}" font-family="JetBrains Mono, monospace">
+                ${formattedVal}
+              </text>
+            `);
+          }
+
+          svgChunks.push(`</g>`);
+        }
+      }
+
+      svgChunks.push(`</svg>`);
+      container.innerHTML = svgChunks.join('');
+    }
+
+    // 頁面載入完成後自動執行一次計算顯示預設範例（11.54048）
+    window.addEventListener('DOMContentLoaded', () => {
+      calculateOptionValuation();
+    });
+  </script>
+</body>
+</html>
